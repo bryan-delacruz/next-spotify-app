@@ -28,12 +28,19 @@ export async function POST(request: Request) {
     process.env.STRIPE_WEBHOOK_SECRET_LIVE ?? process.env.STRIPE_WEBHOOK_SECRET;
   let event: Stripe.Event;
 
+  if (!sig) {
+    return new NextResponse("Missing Stripe signature", { status: 400 });
+  }
+  if (!webhookSecret) {
+    console.error("Stripe webhook secret is not configured");
+    return new NextResponse("Webhook not configured", { status: 500 });
+  }
+
   try {
-    if (!sig || !webhookSecret) return;
     event = stripe.webhooks.constructEvent(body, sig, webhookSecret);
   } catch (err: any) {
-    console.log(`❌ Error message: ${err.message}`);
-    return new NextResponse(`Webhook Error: ${err.message}`, { status: 400 });
+    console.error(`Webhook signature verification failed: ${err.message}`);
+    return new NextResponse("Invalid webhook signature", { status: 400 });
   }
 
   if (relevantEvents.has(event.type)) {
@@ -72,10 +79,10 @@ export async function POST(request: Request) {
           throw new Error("Unhandled relevant event!");
       }
     } catch (error) {
-      console.log(error);
+      console.error(error);
       return new NextResponse(
-        'Webhook error: "Webhook handler failed. View logs."',
-        { status: 400 }
+        "Webhook handler failed",
+        { status: 500 }
       );
     }
   }

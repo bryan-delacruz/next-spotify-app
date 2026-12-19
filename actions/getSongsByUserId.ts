@@ -11,14 +11,19 @@ const getSongsByUserId = async (): Promise<Song[]> => {
     .getSession();
 
   if (sessionError) {
-    console.log(sessionError.message);
+    console.error(sessionError.message);
+    return [];
+  }
+
+  const userId = sessionData.session?.user?.id;
+  if (!userId) {
     return [];
   }
 
   const { data, error } = await supabase
     .from("songs")
     .select("*")
-    .eq("user_id",sessionData.session?.user.id)
+    .eq("user_id", userId)
     .order("created_at", { ascending: false });
 
   if (error) {

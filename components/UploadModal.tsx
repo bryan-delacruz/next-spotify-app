@@ -50,12 +50,32 @@ const UploadModal = () => {
         return;
       }
 
+      const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
+      const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+      const ALLOWED_AUDIO_TYPES = new Set(["audio/mpeg", "audio/mp3"]);
+      const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/avif"]);
+
+      if (!ALLOWED_AUDIO_TYPES.has(songFile.type) || songFile.size > MAX_AUDIO_BYTES) {
+        toast.error("Invalid audio file (MP3 up to 20MB)");
+        return;
+      }
+
+      if (!ALLOWED_IMAGE_TYPES.has(imageFile.type) || imageFile.size > MAX_IMAGE_BYTES) {
+        toast.error("Invalid image file (PNG/JPG/WebP up to 5MB)");
+        return;
+      }
+
       const uniqueID = uniqid();
+      const safeSlug = String(values.title || "track")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 60) || "track";
 
       // Upload song
       const { data: songData, error: songError } = await supabaseClient.storage
         .from("songs")
-        .upload(`song-${values.title}-${uniqueID}`, songFile, {
+        .upload(`song-${safeSlug}-${uniqueID}`, songFile, {
           cacheControl: "3600",
           upsert: false,
         });
@@ -69,12 +89,13 @@ const UploadModal = () => {
       const { data: imageData, error: imageError } =
         await supabaseClient.storage
           .from("images")
-          .upload(`image-${values.title}-${uniqueID}`, imageFile, {
+          .upload(`image-${safeSlug}-${uniqueID}`, imageFile, {
             cacheControl: "3600",
             upsert: false,
           });
 
       if (imageError) {
+        await supabaseClient.storage.from("songs").remove([songData.path]);
         setIsLoading(false);
         return toast.error("Failed image upload");
       }
@@ -91,6 +112,10 @@ const UploadModal = () => {
         });
 
       if (supabaseError) {
+        await Promise.all([
+          supabaseClient.storage.from("songs").remove([songData.path]),
+          supabaseClient.storage.from("images").remove([imageData.path]),
+        ]);
         return toast.error(supabaseError.message);
       }
 

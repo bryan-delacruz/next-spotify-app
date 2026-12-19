@@ -14,18 +14,20 @@ export async function POST(){
 
         const {data : { user}} = await supabase.auth.getUser()
 
-        if (!user) throw new Error("Could not get user")
+        if (!user?.id || !user.email) {
+            return new NextResponse("Unauthorized", { status: 401 })
+        }
 
         const customer = await createOrRetrieveCustomer({
-            uuid: user.id || "",
-            email:user.email|| ""
+            uuid: user.id,
+            email: user.email
         })
 
         if (!customer) throw new Error("Could not get customer")
 
         const {url}=await stripe.billingPortal.sessions.create({
             customer,
-            return_url:`${getURL()}/account`
+            return_url:`${getURL()}account`
         })
 
         return NextResponse.json({url})

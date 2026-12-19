@@ -11,10 +11,15 @@ const getLikedSongs = async (): Promise<Song[]> => {
     data: { session },
   } = await supabase.auth.getSession();
 
+  const userId = session?.user?.id;
+  if (!userId) {
+    return [];
+  }
+
   const { data, error } = await supabase
     .from("liked_songs")
     .select("*,songs(*)")
-    .eq("user_id", session?.user?.id)
+    .eq("user_id", userId)
     .order("created_at", { ascending: false });
 
   if (error) {
